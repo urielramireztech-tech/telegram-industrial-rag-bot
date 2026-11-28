@@ -1,43 +1,43 @@
 # 🏭 Industrial AI Diagnostic Assistant (Telegram RAG Bot)
 
-## 📌 Resumen Ejecutivo
-Pipeline de automatización avanzada y asistente virtual multimodal (Bot) en Telegram, diseñado para revolucionar el diagnóstico y mantenimiento eléctrico en entornos industriales (enfocado en maquinaria compleja como el Heuft InLine II IXS). 
+## 📌 Executive Summary
+An advanced automation pipeline and multimodal virtual assistant (Bot) on Telegram, designed to revolutionize electrical diagnostics and maintenance in industrial environments (focused on complex machinery like the Heuft InLine II IXS).
 
-Utilizando **Inteligencia Artificial Generativa**, procesamiento multimodal y una arquitectura **RAG (Retrieval-Augmented Generation)**, el bot permite a los técnicos de campo consultar esquemas eléctricos de cientos de páginas mediante texto, voz o fotografías, obteniendo respuestas estructuradas y accionables en cuestión de segundos.
+Leveraging **Generative Artificial Intelligence**, multimodal processing, and a **RAG (Retrieval-Augmented Generation)** architecture, the bot allows field technicians to query electrical schematics spanning hundreds of pages via text, voice, or photographs, obtaining structured and actionable responses in seconds.
 
 ---
 
-## 📱 Interfaz de Usuario y Output (Telegram)
-El sistema está diseñado para el piso de producción, permitiendo interacciones "manos libres" (notas de voz) o basadas en imágenes (tomando una foto de un componente dañado). 
+## 📱 User Interface & Output (Telegram)
+The system is designed for the shop floor, enabling "hands-free" interactions (voice notes) or image-based queries (taking a photo of a damaged component).
 
 ![Telegram Bot Interface](assets/telegram_rag_bot_interface.jpg.png)
 
-Para garantizar la utilidad en campo, la salida del bot está estandarizada en 4 secciones críticas:
-1. **Identificación y Ubicación:** Equipo, TAG, función, hojas del manual y configuración de hardware (ej. Dirección ISI).
-2. **Conexionado Pin a Pin y Señales:** Detalle físico de pines, cables y módulos de control.
-3. **Ruta de Alimentación (Aguas Arriba):** Trazabilidad completa desde el disyuntor principal, transformadores, y fusibles, hasta el componente final, resolviendo los saltos de página (Cross-references).
-4. **Checklist de Diagnóstico en Campo:** Pasos prácticos para el uso del multímetro y comprobación de protecciones.
+To ensure field utility, the bot's output is standardized into 4 critical sections:
+1. **Identification & Location:** Equipment, TAG, function, manual sheets, and hardware configuration (e.g., ISI Address).
+2. **Pin-to-Pin Connections & Signals:** Physical breakdown of pins, cables, and control modules.
+3. **Power Routing & Protections (Upstream):** Complete traceability from the main circuit breaker, transformers, and fuses down to the final component, seamlessly resolving page jumps (Cross-references).
+4. **Field Diagnostic Checklist:** Practical steps for multimeter usage, LED indicator checks, and upstream protection verification.
 
 ---
 
-## 🏗️ Arquitectura del Sistema y Flujo de Trabajo
-El flujo de trabajo está orquestado mediante **n8n**, conectando múltiples tecnologías de vanguardia sin depender de código rígido.
+## 🏗️ System Architecture & Workflow
+The workflow is orchestrated using **n8n**, connecting multiple cutting-edge technologies without relying on rigid, hardcoded scripts.
 
 ![n8n Orchestration Workflow](assets/telegram_rag_n8n_workflow.png.png)
 
-### Componentes Clave:
-* **Motor de Extracción y Visión (Gemini Vision):** Interpreta fotografías de placas, etiquetas o TAGs físicos (ej. "P23140") extrayendo el texto clave mediante OCR + Contexto visual para iniciar la búsqueda.
-* **Base de Datos Vectorial (Neon DB):** Actúa como el "cerebro documental". Los diagramas eléctricos complejos se encuentran indexados, fragmentados (chunks) y vectorizados, enriquecidos para evitar la pérdida de contexto topológico.
-* **Motor de Inferencia LLM (Gemini):** Procesa la información recuperada de Neon DB y formula el diagnóstico técnico estructurado.
+### Key Components:
+* **Vision & Extraction Engine (Gemini Vision):** Interprets photographs of nameplates, labels, or physical TAGs (e.g., "P23140"), extracting key text via OCR + visual context to initiate the search.
+* **Vector Database (Neon DB):** Acts as the "documentary brain." Complex electrical diagrams are indexed, chunked, vectorized, and enriched to prevent the loss of topological context between pages.
+* **LLM Inference Engine (Gemini):** Processes the retrieved information from Neon DB and formulates the structured technical diagnosis.
 
 ---
 
-## 📈 Impacto en la Industria (Industria 4.0)
-* **Reducción Drástica del MTTR:** Lo que tomaba a un técnico 30-45 minutos hojeando un manual de 300 páginas para trazar una falla de alimentación, ahora se resuelve en menos de **10 segundos**.
-* **Mantenimiento Guiado:** El "Checklist de Diagnóstico" transforma un manual estático en un agente activo, elevando los estándares de seguridad y mitigando la curva de aprendizaje para técnicos junior.
-* **Escalabilidad y ROI:** Arquitectura agnóstica al fabricante, replicable para empaquetadoras, llenadoras o cualquier maquinaria pesada, previniendo paros prolongados (downtime) y generando un retorno de inversión inmediato en líneas de alta velocidad.
+## 📈 Industry Impact (Industry 4.0)
+* **Drastic MTTR Reduction:** What previously took a technician 30-45 minutes flipping through a 300-page manual to trace a power failure is now resolved in under **10 seconds**.
+* **Guided Maintenance:** The "Field Diagnostic Checklist" transforms a static manual into an active agent, elevating safety standards and mitigating the learning curve for junior technicians.
+* **Scalability & ROI:** A vendor-agnostic architecture, replicable for packers, fillers, or any heavy machinery, preventing prolonged downtime and generating immediate ROI in high-speed production lines.
 
 ---
 
-## 🚀 Código y Configuración
-* **n8n Workflow:** El pipeline completo de orquestación se encuentra exportado en [`telegram_rag_workflow.json`](telegram_rag_workflow.json). Puedes importarlo directamente a tu instancia de n8n para auditar la lógica de enrutamiento multimodal, extracción RAG y prompts.
+## 🚀 Code & Configuration
+* **n8n Workflow:** The complete orchestration pipeline is exported in [`workflows/telegram_rag_workflow.json`](workflows/telegram_rag_workflow.json). You can import it directly into your n8n instance to audit the multimodal routing logic, RAG extraction, and prompt engineering.
