@@ -1,0 +1,1130 @@
+{
+  "name": "Asistente Heuft IXS - Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -112,
+        320
+      ],
+      "webhookId": "",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": ""
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json;\nconst texto = String(j.texto ?? '').trim();\nconst foto = String(j.tag_foto ?? '').trim();\nconst combined = (foto + ' ' + texto).toUpperCase();\nconst tagMatch = combined.match(/(?<![A-Z0-9])[BDEFKMPQSTUVXYZ]\\d{1,6}[A-Z0-9_-]*/);\nconst cableMatch = combined.match(/(?<![A-Z0-9])W\\d{2,5}(?![0-9])/);\nconst tag = tagMatch ? tagMatch[0] : null;\nconst cable = cableMatch ? cableMatch[0] : null;\nconst consulta = tag || cable || '';\nconst busqueda = (texto || foto).trim();\nconst modo = consulta ? 'tag' : (busqueda ? 'texto' : 'ninguno');\n\nconst sinAcentos = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\nconst norm = sinAcentos(busqueda).replace(/[^a-z0-9\\s-]/g, ' ').replace(/\\s+/g, ' ').trim();\n\nconst stopwords = new Set(['cual','cuales','cualquiera','que','quien','quienes','como','donde','cuando','es','son','era','fue','el','la','los','las','un','una','unos','unas','de','del','al','a','en','con','sin','por','para','y','o','u','se','su','sus','mi','me','te','lo','le','les','este','esta','estos','estas','ese','esa','esos','esas','esto','eso','dispositivo','dispositivos','componente','componentes','equipo','equipos','alimenta','alimentan','alimentado','conecta','conectan','conectado','conectada','conectados','funciona','funcionan','va','van','sale','salen','llega','llegan','sirve','sirven','tiene','tienen','hay','dame','dime','quiero','necesito','saber','favor','porfavor','ayuda','puedes','podrias','seria','estan','hace','hacen','usa','usan','manda','mandan','recibe','reciben','controla','controlan','mueve','mueven','tengo','tienes','mas','muy','tambien','solo','sobre','entre','hasta','desde','cada','todo','todos','toda','todas','otro','otra','cuanto','cuanta','cuantos','cuantas']);\n\nconst dicc = [\n  { k: ['trigger de entrada', 'disparo de entrada', 'trigger infeed'], en: ['TRIGGER', 'INFEED', 'CHECK'], hojas: ['520-04', '131-01'] },\n  { k: ['trigger de salida', 'disparo de salida', 'trigger outfeed'], en: ['TRIGGER', 'OUTFEED'], hojas: [] },\n  { k: ['generador de rayos x', 'generador de rayos', 'rayos x', 'rayos-x', 'tubo de rayos', 'generador'], en: ['X-RAY', 'GENERATOR', 'HV'], hojas: ['205-01', '101-04', '205-02'] },\n  { k: ['cortina', 'obturador', 'shutter'], en: ['SHUTTER'], hojas: [] },\n  { k: ['intensificador'], en: ['INTENSIFIER', 'IMAGE'], hojas: [] },\n  { k: ['rechazo', 'rechazador', 'expulsor'], en: ['REJECTOR'], hojas: [] },\n  { k: ['fotocelda', 'fotocelula', 'barrera', 'sensor optico'], en: ['PHOTOCELL'], hojas: [] },\n  { k: ['aire comprimido', 'presion de aire'], en: ['COMPRESSED', 'AIR'], hojas: [] },\n  { k: ['enfriamiento', 'climatizacion', 'clima', 'ventilador', 'temperatura'], en: ['COOLING', 'TEMPERATURE'], hojas: [] },\n  { k: ['aceite', 'bomba'], en: ['OIL', 'PUMP', 'OIL-COOLING'], hojas: [] },\n  { k: ['lubricacion'], en: ['LUBRICATION', 'BELT'], hojas: [] },\n  { k: ['servomotor', 'servo', 'variador'], en: ['SERVO', 'CONVERTER', 'DRIVE'], hojas: [] },\n  { k: ['ajuste de motor', 'ajuste motorizado', 'ajuste del motor'], en: ['MOTOR', 'ADJUSTMENT', 'ADJUST'], hojas: [] },\n  { k: ['puerta', 'guarda', 'compuerta'], en: ['DOOR', 'SWITCH'], hojas: [] },\n  { k: ['paro de emergencia', 'emergencia', 'seta'], en: ['EMERGENCY', 'STOP', 'SAFETY'], hojas: [] },\n  { k: ['fuente de poder', 'fuente de alimentacion', 'fuente'], en: ['POWER', 'SUPPLY'], hojas: [] },\n  { k: ['liquido residual', 'liquido'], en: ['RESIDUAL', 'LIQUID'], hojas: [] },\n  { k: ['camara'], en: ['CAMERA', 'IMAGE'], hojas: [] },\n  { k: ['estroboscopica', 'lampara', 'flash'], en: ['LED', 'STROBE'], hojas: [] },\n  { k: ['encoder', 'codificador'], en: ['ENCODER'], hojas: [] }\n];\n\nconst terminos = [];\nconst hojas = [];\nif (modo === 'texto') {\n  for (const d of dicc) {\n    if (d.k.some((k) => norm.includes(k))) {\n      terminos.push(...d.en);\n      hojas.push(...d.hojas);\n    }\n  }\n  const tokens = norm.split(/[^a-z0-9-]+/).filter((t) => t.length >= 4 && !stopwords.has(t));\n  terminos.push(...tokens.map((t) => t.toUpperCase()));\n}\nconst terminosUnicos = [...new Set(terminos.map((t) => String(t).trim().toUpperCase()).filter((t) => t.length >= 2))].slice(0, 14);\nconst hojasUnicas = [...new Set(hojas.map((h) => String(h).trim().toUpperCase()))];\nconst busqueda_json = JSON.stringify({ terms: terminosUnicos, prio: hojasUnicas });\n\nconst pregunta = texto || (foto ? 'Analiza el componente o la zona mostrada en la foto enviada por el técnico.' : '');\nreturn [{ json: { chat_id: j.chat_id ?? null, pregunta, tag, cable, consulta, tiene_consulta: Boolean(consulta), modo, busqueda, busqueda_json, terminos_busqueda: terminosUnicos.join(','), hojas_prioritarias: hojasUnicas.join(',') } }];"
+      },
+      "id": "",
+      "name": "Extraer Tag o Cable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1712,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH ctx AS (\n  SELECT public.fn_get_tag_vision_context($1) AS c\n),\npages AS (\n  SELECT (p->>'sheet_code') AS sheet_code,\n         (p->>'pdf_page')::int AS pdf_page,\n         (p->>'sheet_title') AS sheet_title\n  FROM ctx, jsonb_array_elements(ctx.c->'pages') AS p\n),\nimgs AS (\n  SELECT pg.sheet_code, pg.pdf_page, pg.sheet_title,\n         pi.image_base64, pi.page_text_layout\n  FROM pages pg\n  JOIN public.heuft_page_index pi\n    ON pi.sheet_code = pg.sheet_code AND pi.pdf_page = pg.pdf_page\n  WHERE pi.image_base64 IS NOT NULL\n)\nSELECT\n  $1::text AS tag,\n  ctx.c->'power_context' AS power_context,\n  COALESCE((\n    SELECT jsonb_agg(jsonb_build_object(\n      'sheet_code', i.sheet_code,\n      'pdf_page', i.pdf_page,\n      'sheet_title', i.sheet_title,\n      'image_base64', i.image_base64,\n      'page_text_layout', i.page_text_layout\n    ) ORDER BY i.pdf_page)\n    FROM imgs i\n  ), '[]'::jsonb) AS pages,\n  (SELECT count(*)::int FROM pages) AS page_count,\n  (SELECT count(*)::int FROM imgs) AS image_count\nFROM ctx;",
+        "options": {
+          "queryReplacement": "={{ $json.tiene_consulta ? $json.consulta : '__SIN_TAG__' }}"
+        }
+      },
+      "id": "",
+      "name": "Buscar Hojas e Imágenes en Neon",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        2272,
+        -224
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "hay-imagen",
+              "leftValue": "={{ $json.image_count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "",
+      "name": "¿Existe el TAG en el Plano?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2576,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst pages = Array.isArray(data.pages) ? data.pages : [];\nconst upstream = $('Extraer Tag o Cable').first().json;\nconst ctx = data.power_context ?? {};\nconst binary = {};\nconst keys = [];\nfor (const p of pages) {\n  const b64 = String(p.image_base64 ?? '').replace(/^data:[^;]+;base64,/, '');\n  if (!b64) continue;\n  const key = keys.length === 0 ? 'data' : 'data' + keys.length;\n  const mime = b64.startsWith('/9j/') ? 'image/jpeg' : 'image/png';\n  const ext = mime === 'image/jpeg' ? 'jpg' : 'png';\n  const fileName = String(p.sheet_code ?? 'hoja') + '_p' + String(p.pdf_page ?? 0) + '.' + ext;\n  binary[key] = await helpers.prepareBinaryData(Buffer.from(b64, 'base64'), fileName, mime);\n  keys.push(key);\n}\n\nfunction formatearLayout(layout) {\n  const toks = [];\n  for (const line of String(layout).split('\\n')) {\n    const m = line.match(/^\\[x=([\\d.]+),\\s*y=([\\d.]+)\\]\\s*(.*)$/);\n    if (!m) continue;\n    const t = m[3].trim();\n    if (!t) continue;\n    toks.push({ x: parseFloat(m[1]), y: parseFloat(m[2]), t: t });\n  }\n  toks.sort((a, b) => a.y - b.y || a.x - b.x);\n  const rows = [];\n  for (const tk of toks) {\n    const last = rows[rows.length - 1];\n    if (last && Math.abs(last.y - tk.y) <= 2.5) last.items.push(tk);\n    else rows.push({ y: tk.y, items: [tk] });\n  }\n  return rows.map((r) => {\n    const cells = [];\n    for (const tk of r.items.sort((a, b) => a.x - b.x)) {\n      const prev = cells[cells.length - 1];\n      if (prev && tk.x - prev.xEnd <= 15) {\n        prev.text += ' ' + tk.t;\n        prev.xEnd = tk.x;\n      } else {\n        cells.push({ x0: tk.x, xEnd: tk.x, text: tk.t });\n      }\n    }\n    return 'y=' + r.y.toFixed(0) + ': ' + cells.map((c) => '[' + c.x0.toFixed(0) + '] ' + c.text).join('  |  ');\n  }).join('\\n');\n}\n\nconst reglas = [\n  'Eres el Asistente Experto en Diagnóstico Eléctrico del inspector Heuft InLine II IXS en Heineken Orizaba. Responde SIEMPRE basándote en las imágenes del plano, el texto digital con coordenadas y los datos eléctricos estructurados.',\n  '',\n  'REGLAS ESTRICTAS DE CONFIABILIDAD Y SÍNTESIS:',\n  '1. **PROHIBIDO TRUNCAR O SUPERAR 2,500 CARACTERES:** Tus respuestas deben ser directas, compactas y SIEMPRE incluir las 4 secciones completas hasta el final.',\n    '2. **CERO BORNES VACÍOS:** En los Bus Couplers (`D19909`, `D19915`, etc.), lista ÚNICAMENTE los bornes que tienen una asignación real (señal, sensor, actuador, +24V o GND). JAMÁS imprimas bornes sin ninguna etiqueta en el plano ni escribas `No asignado`. Los +24V y GND repetidos puedes resumirlos en una sola línea (ej. \"X23B/X24B:1..4 = GND\").',\n  '3. **SEPARACIÓN EXACTA DE LADO A Y LADO B EN TABLAS DE ACOPLADORES:** En hojas como `191-00` a `194-00` o `520-01`, la columna izquierda corresponde a los conectores B (`X11B..X24B`) y la columna derecha a los conectores A (`X11A..X24A`). Asigna cada texto funcional al conector exacto de su propio lado y renglón (ej. en `194-00` de `D19909`: `X11A:3` = KXR SHUTTER 1 BASE 1, `X12A:3` = TEST CONTAINER DETECTION, `X13A:3` = TRIGGER 10, `X13B:3` = TRIGGER 11, `X14A:3` = TRIGGER 12, `X14B:3` = TRIGGER 13, `X21A:1..4` = Salidas O01..O04 SHUTTER y TAG CAMERA CABINET, `X22A:1..2` = Salidas O05..O06 LIGHT 1 y 2 ADJUSTMENT MOTOR ACTIVE).',\n  '4. **CERO JERGAS INTERNAS NI ASTERISCOS SUELTOS:** Nunca menciones palabras como `power_context`, `page_text_layout` ni uses listas anidadas con `*`.',\n      '5. **ALINEACIÓN POR COLUMNA (TABLAS DE ACOPLADORES):** El texto digital está agrupado por renglón (y) y cada celda trae su columna [x]. Asigna cada valor al borne (X..:..) del MISMO renglón y de su misma columna. En cada par de conectores el borne B está a la IZQUIERDA del A. Reglas: (a) si el renglón trae 2 valores a la izquierda (x<400) junto a 2 bornes del par izquierdo, el 1º → B izquierdo y el 2º → A izquierdo, y NO copies esos valores a los bornes del par derecho; (b) si trae 4 valores centrales (x≈500-600), el 1º → B izquierdo, 2º → A izquierdo, 3º → B derecho, 4º → A derecho; (c) la celda de descripción (x≈880-1030) corresponde al borne A del par derecho; (d) si un borne no tiene valor en su columna ni descripción, NO lo imprimas (está libre). NUNCA asignes un valor a un borne de otro renglón ni de otra columna.',\n  '6. **ALIMENTACIÓN PRINCIPAL VS SALIDAS AUXILIARES:** En los bus couplers la alimentación principal entra por `X2:1` (+24V), `X2:2` (GND), `X7:1` (+24V) y `X7:2` (GND) (hoja `125-02`). Los bornes `X11..X14 :1/:2` y `X21..X24 :1/:2` son SALIDAS AUXILIARES de 24V/GND para los conectores de campo; NUNCA los presentes como alimentación principal. Si `couplers_info` trae `power_input_pins`, úsalo como fuente de verdad y no lo contradigas.',\n  '7. **NO INFERIR LA ALIMENTACIÓN DESDE LA TABLA DE I/O:** Las tablas de `520-01`/`194-00` listan señales y salidas auxiliares, no la alimentación del módulo. Usa la hoja de alimentación (`125-02`) o el campo `power_input_pins`. Si no tienes esa hoja, dilo explícitamente en vez de adivinar.',\n  '8. **RUTA DE 24 V COMPLETA Y HOJAS REALES:** Incluye las borneras y cables intermedios: `F302` → `W311/W312` → `X302` (103-01) → `W068` → `X0004` (103-05) → `W330` → `125-02` → `D19915` (X2/X7). No saltes de `F302` a `D19915`. Ubica cada componente en la hoja donde se dibuja: `Q0001`=101-01A, `F001`=101-01B, `Z001`=101-02, `F006`=101-02, `T102`=102-03, `F302`=102-03, `X302`=103-01, `X0004`=103-05, `D19915`=125-02. El cable `X302→X0004` es `W068`; `W067` va al switch Ethernet `D0001`.',\n  '',\n  'PLANTILLA VISUAL OBLIGATORIA (USA ESTOS ICONOS Y FORMATO EN CADA RESPUESTA):',\n  '',\n  '📌 **1. IDENTIFICACIÓN Y UBICACIÓN**',\n  '• **Equipo:** [Tag] ([Nombre/Modelo exacto en el plano])',\n  '• **Función:** [Descripción breve de qué hace]',\n  '• **Ubicación / Hojas:** 📄 Hojas [códigos de hoja] ([Zona/Gabinete según título de la hoja])',\n  '• **Configuración (si aplica):** Dir. ISI: `[hex]` | Switches: `SW1-1: x, SW1-2: x, SW2: x`',\n  '',\n  '🔌 **2. CONEXIONADO PIN A PIN Y SEÑALES**',\n  '(Usa una línea compacta por hilo o canal activo)',\n  '• **Pin/Borne [X]** ➔ Cable **[W...]** ([Calibre] [Color]) ➔ **[Equipo Destino] [Borne:Pin]** ([Canal/Función])',\n  '',\n  '⚡ **3. RUTA DE ALIMENTACIÓN Y PROTECCIONES (AGUAS ARRIBA)**',\n  '(Primero muestra SIEMPRE la cadena completa en un solo diagrama de flujo con flechas, desde Q0001 hasta el componente, y debajo máximo 3 viñetas con los bornes clave de esa ruta)',\n  '🔋 `Q0001` (101-01) ➔ 🛡️ `F001` (16A) ➔ 〰️ `Z001` ➔ 🛡️ `[F006/F007/F008]` (400VAC, 101-02) ➔ ➰ `[Cable]` ➔ 🔄 `[Fuente T102/T103/T1492]` (24VDC) ➔ 🔴 `[Fusible F301..F304]` ➔ ➰ `[Cables]` ➔ ⛓️ `[Borneras X302/X0004]` ➔ ➰ `[Cable final]` ➔ 📟 **[Tag] [Bornes 24V/GND]**',\n  '',\n  '🛠️ **4. CHECKLIST DE DIAGNÓSTICO EN CAMPO**',\n  '1️⃣ **Alimentación:** [Dónde colocar las puntas del multímetro, colores de hilo y voltaje esperado].',\n  '2️⃣ **Señal / Estado:** [Qué borne o LED verificar en operación].',\n  '3️⃣ **Protección Aguas Arriba:** [Qué fusible electrónico o interruptor revisar en caso de 0V].'\n].join('\\n');\n\nconst bloques = pages.map((p) => {\n  const layout = String(p.page_text_layout ?? '').trim();\n  const renglones = formatearLayout(layout);\n  const titulo = String(p.sheet_title ?? 'sin titulo');\n  return 'Hoja: ' + p.sheet_code + ' (Página PDF ' + p.pdf_page + ') - ' + titulo + '\\n' + (renglones || '(sin texto digital disponible para esta hoja)');\n}).join('\\n\\n');\n\nconst powerContext = {\n  couplers_info: Array.isArray(ctx.couplers_info) ? ctx.couplers_info : [],\n  trunk_chain: Array.isArray(ctx.trunk_chain) ? ctx.trunk_chain : []\n};\n\nconst prompt = [\n  reglas,\n  '',\n  'PREGUNTA DEL TÉCNICO: \"' + upstream.pregunta + '\"',\n  'TAG O CABLE DETECTADO: ' + (upstream.consulta || 'ninguno (búsqueda por descripción)'),\n  'HOJAS DEL DIAGRAMA ADJUNTAS: ' + pages.length,\n  '',\n  '=== TEXTO DIGITAL DE CADA HOJA (renglones agrupados por Y; [x] = columna) ===',\n  bloques,\n  '',\n  '=== DATOS ELÉCTRICOS ESTRUCTURADOS (couplers y cadena de alimentación) ===',\n  JSON.stringify(powerContext),\n  '',\n  'Responde ahora en español con la PLANTILLA VISUAL OBLIGATORIA, las 4 secciones completas y un máximo de 2,500 caracteres.'\n].join('\\n');\n\nreturn [{ json: { chat_id: upstream.chat_id, consulta: upstream.consulta, page_count: pages.length, binary_keys: keys.join(','), prompt }, binary }];"
+      },
+      "id": "",
+      "name": "Preparar Imágenes y Prompt Multimodal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        -352
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-2.5-flash",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "text": "={{ $json.prompt }}",
+        "inputType": "binary",
+        "binaryPropertyName": "={{ $json.binary_keys }}",
+        "options": {
+          "maxOutputTokens": 16384
+        }
+      },
+      "id": "",
+      "name": "Analizar Planos con Visión",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        3024,
+        -656
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Icu1I0oiobCaDZXP",
+          "name": ""
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Extraer Tag o Cable').first().json.chat_id }}",
+        "text": "={{ (($json.content?.parts?.[0]?.text) || 'No pude generar el diagnóstico de los planos. Intenta de nuevo o revisa la hoja manualmente.').slice(0, 3400).replace(/^#{1,6}\\s+/gm, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\\*\\*(.+?)\\*\\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/^[ \\t]*[-*][ \\t]+/gm, '• ').replace(/\\*/g, '') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "04a05c52-c5c6-4935-a789-9d50855f217a",
+      "name": "Enviar Diagnóstico",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3808,
+        -672
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "webhookId": "c09b9d8b-cbbc-4a68-974a-569d85081088",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const up = $('Extraer Tag o Cable').first().json;\nconst data = $input.first().json;\nconst pc = data.power_context ?? {};\nconst trunk = Array.isArray(pc.trunk_chain) ? pc.trunk_chain : [];\nconst couplers = Array.isArray(pc.couplers_info) ? pc.couplers_info : [];\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nlet mensaje;\nif (!up.consulta && !up.busqueda) {\n  mensaje = 'No pude identificar un TAG, un cable ni una descripción en tu mensaje.\\n\\nEscríbeme el tag del componente (por ejemplo F007, Q401 o X003), el cable (por ejemplo W017) o describe el circuito (por ejemplo \"power supply 24V\").';\n} else if (up.modo === 'texto') {\n  mensaje = 'No encontré hojas del plano relacionadas con \"' + esc(String(up.busqueda).slice(0, 200)) + '\".\\n\\nIntenta con un TAG o cable exacto, o con un término técnico del plano (POWER SUPPLY, MOTOR, SWITCH, SENSOR).';\n} else if (trunk.length === 0 && couplers.length === 0) {\n  mensaje = 'No encontré el TAG ' + esc(up.consulta) + ' en los planos eléctricos ni en la base de datos.\\n\\nVerifica que el tag sea correcto según el diagrama y vuelve a preguntar.';\n} else {\n  const lineas = trunk.slice(0, 8).map((t) => '- ' + esc(t.upstream_tag) + ' ' + esc(t.upstream_pin) + ' a ' + esc(t.downstream_tag) + ' ' + esc(t.downstream_pin) + ' | ' + esc(t.cable_tag) + ' ' + esc(t.cable_spec) + ' | hoja ' + esc(t.sheet_code) + ' pág. ' + esc(t.pdf_page) + ' | ' + esc(t.voltage_level));\n  const couplerLineas = couplers.slice(0, 5).map((c) => '- ' + esc(c.coupler_tag) + ' (' + esc(c.module_type) + ') alimentado por ' + esc(c.power_source_tag) + ' vía ' + esc(c.power_cable) + ' | hoja ' + esc(c.sheet_code) + ' pág. ' + esc(c.pdf_page));\n  const detalle = lineas.concat(couplerLineas).join('\\n');\n  mensaje = 'No tengo una hoja del plano indexada para ' + esc(up.consulta) + ', pero la base de datos sí tiene registros eléctricos:\\n\\n' + detalle + '\\n\\nSi necesitas el detalle visual, dime la hoja (por ejemplo 101-02) y la reviso.';\n}\nreturn [{ json: { chat_id: up.chat_id, mensaje } }];"
+      },
+      "id": "",
+      "name": "Preparar Aviso sin Hoja",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Extraer Tag o Cable').first().json.chat_id }}",
+        "text": "={{ $json.mensaje.slice(0, 3500) }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "54306e36-0308-412e-9b05-ee8451110562",
+      "name": "Responder TAG no encontrado",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3072,
+        -80
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "webhookId": "bbf60a76-9b68-40d1-b5bd-6fd7d26b9ba5",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Extraer Tag o Cable').first().json.chat_id }}",
+        "text": "No pude analizar los planos ahora mismo: el servicio de visión está saturado (límite de solicitudes). Espera un minuto y reenvía la pregunta; si persiste, dime el TAG o la hoja para buscarlo en la base de datos.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "",
+      "name": "Avisar error de análisis",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3808,
+        -336
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "webhookId": "1e834121-0a14-4cbd-a5ab-2bc41488b8fb",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "### Flujo multimodal con visión de planos\n`Switch` por tipo de mensaje: texto directo, foto (Gemini lee el TAG de la imagen) y voz (Gemini transcribe la nota).\nCon TAG o cable: `fn_get_tag_vision_context`. Búsqueda descriptiva sin TAG: `fn_search_pages_by_text` con respaldo por palabras clave.\nHasta 3 hojas de `heuft_page_index` (imagen + `page_text_layout`) -> Gemini Vision -> respuesta en 4 secciones (máx. 3800 caracteres).",
+        "height": 380,
+        "width": 720,
+        "color": 5
+      },
+      "id": "",
+      "name": "Nota: flujo de visión",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -768
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Extraer Tag o Cable').first().json.chat_id }}",
+        "text": "No pude consultar la base de datos de planos en este momento. Intenta de nuevo en unos segundos; si sigue fallando, avisa al área de sistemas.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "",
+      "name": "Avisar error de búsqueda",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2672,
+        224
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "webhookId": "0f788c57-d53f-44d7-a9b6-15d218204d5e",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst row = $('¿Existe el TAG en el Plano?').first().json;\nconst pages = Array.isArray(row.pages) ? row.pages : [];\nconst binary = {};\nconst keys = [];\nfor (const p of pages) {\n  const b64 = String(p.image_base64 ?? '').replace(/^data:[^;]+;base64,/, '');\n  if (!b64) continue;\n  const key = keys.length === 0 ? 'data' : 'data' + keys.length;\n  const mime = b64.startsWith('/9j/') ? 'image/jpeg' : 'image/png';\n  const ext = mime === 'image/jpeg' ? 'jpg' : 'png';\n  const fileName = String(p.sheet_code ?? 'hoja') + '_p' + String(p.pdf_page ?? 0) + '.' + ext;\n  binary[key] = await helpers.prepareBinaryData(Buffer.from(b64, 'base64'), fileName, mime);\n  keys.push(key);\n}\nreturn [{ json: { ...item.json, binary_keys: keys.join(',') }, binary }];"
+      },
+      "id": "",
+      "name": "Reconstruir Imágenes para Respaldo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3216,
+        -784
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-flash-lite-latest",
+          "cachedResultName": "models/gemini-flash-lite-latest"
+        },
+        "text": "={{ $json.prompt }}",
+        "inputType": "binary",
+        "binaryPropertyName": "={{ $json.binary_keys }}",
+        "options": {
+          "maxOutputTokens": 16384
+        }
+      },
+      "id": "",
+      "name": "Analizar Planos con Visión (respaldo)",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        3424,
+        -800
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "texto",
+                    "leftValue": "={{ $json.message.text }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "exists",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "text-messages"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "foto",
+                    "leftValue": "={{ $json.message.photo }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "array",
+                      "operation": "exists",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "image-message"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "voz",
+                    "leftValue": "={{ $json.message.voice }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "object",
+                      "operation": "exists",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Voice-message"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "otros"
+        }
+      },
+      "id": "",
+      "name": "¿Qué tipo de mensaje es?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        112,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $('Telegram Trigger').first().json.message.photo[3] ||\n  $('Telegram Trigger').first().json.message.photo[2] ||\n  $('Telegram Trigger').first().json.message.photo[1] ||\n  $('Telegram Trigger').first().json.message.photo[0];"
+      },
+      "id": "",
+      "name": "Select photo with bigger resolution",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.file_id }}",
+        "additionalFields": {}
+      },
+      "id": "",
+      "name": "Download photo",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        944,
+        128
+      ],
+      "webhookId": "e9e83b2e-720a-4e2c-bcb7-b94cde220a3c",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-flash-lite-latest",
+          "cachedResultName": "models/gemini-flash-lite-latest"
+        },
+        "text": "={{ 'Observa esta foto enviada por un técnico (puede ser la foto física de un componente, etiqueta en máquina, cable o captura de un plano). Extrae con exactitud cualquier código TAG de componente (ej. F007, B44002, D19909, Q401, P21117) o código de cable (ej. W21117, W041) visible en la imagen, junto con la pregunta del usuario si existe. Devuelve claramente el TAG detectado.' + '\\n\\nPregunta del técnico: ' + ($('Telegram Trigger').first().json.message.caption || '(sin texto)') + '\\n\\nResponde en la primera línea SOLO con el TAG o cable detectado, sin explicaciones. Si no hay ninguno, escribe SIN_TAG.' }}",
+        "inputType": "binary",
+        "options": {
+          "maxOutputTokens": 512
+        }
+      },
+      "id": "",
+      "name": "Extraer TAG de Foto",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        112
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $('Telegram Trigger').item.json.message.voice.file_id }}",
+        "additionalFields": {}
+      },
+      "id": "",
+      "name": "Download audio",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        736,
+        448
+      ],
+      "webhookId": "980a52bf-0b22-4511-b702-2c8f37d309a1",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-3.5-transcribe",
+          "cachedResultName": "models/gemini-3.5-transcribe"
+        },
+        "inputType": "binary",
+        "options": {}
+      },
+      "id": "",
+      "name": "Transcribe a recording",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        944,
+        432
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $('Telegram Trigger').first().json.message ?? {};\nconst input = $input.first().json ?? {};\nconst part = (input?.content?.parts ?? [])[0] ?? {};\nconst gem = part.text ?? part.audioTranscription?.text ?? input?.text ?? null;\nconst hasPhoto = Array.isArray(msg.photo) && msg.photo.length > 0;\nconst hasVoice = Boolean(msg.voice);\nlet texto = String(msg.text ?? msg.caption ?? '').trim();\nlet tag_foto = null;\nif (hasPhoto) tag_foto = String(gem ?? '').trim();\nif (hasVoice) texto = String(gem ?? '').trim();\nreturn [{ json: { chat_id: msg.chat?.id ?? null, texto, tag_foto, tiene_foto: hasPhoto, tiene_voz: hasVoice } }];"
+      },
+      "id": "",
+      "name": "Join branches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "tag-explicito",
+              "leftValue": "={{ $json.tiene_consulta }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "",
+      "name": "¿TAG o cable explícito?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1984,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH RECURSIVE input AS (\n  SELECT $1::jsonb AS j\n),\nterms AS (\n  SELECT DISTINCT upper(trim(x)) AS term\n  FROM input, jsonb_array_elements_text(input.j->'terms') AS x\n  WHERE length(trim(x)) >= 2\n),\npatterns AS (\n  SELECT '%' || term || '%' AS p FROM terms\n),\nprio AS (\n  SELECT DISTINCT upper(trim(x)) AS code\n  FROM input, jsonb_array_elements_text(input.j->'prio') AS x\n  WHERE length(trim(x)) >= 3\n),\nhay AS (\n  SELECT p.sheet_code, p.pdf_page, p.sheet_title, p.image_base64, p.page_text_layout, p.couplers_present,\n         coalesce(p.page_text_layout, '') || ' ' || coalesce(p.search_text, '') || ' ' || coalesce(p.sheet_title, '') AS blob\n  FROM public.heuft_page_index p\n  WHERE p.image_base64 IS NOT NULL\n),\nscored AS (\n  SELECT h.*,\n         (SELECT count(*) FROM patterns pt WHERE h.blob ILIKE pt.p) AS score,\n         CASE WHEN h.sheet_code IN (SELECT code FROM prio) THEN 1 ELSE 0 END AS is_prio\n  FROM hay h\n),\nsel AS (\n  SELECT * FROM scored\n  WHERE is_prio = 1\n     OR blob ILIKE ANY (SELECT p FROM patterns)\n  ORDER BY is_prio DESC,\n           score DESC,\n           CASE WHEN sheet_code LIKE '%-00' OR sheet_code LIKE '%-01' OR sheet_code LIKE '%-1' THEN 0 ELSE 1 END,\n           pdf_page\n  LIMIT 3\n),\nsel_couplers AS (\n  SELECT DISTINCT upper(trim(c)) AS coupler_tag\n  FROM sel, unnest(coalesce(couplers_present, ARRAY[]::text[])) AS c\n  WHERE length(trim(c)) >= 3\n),\ncouplers_info AS (\n  SELECT bc.* FROM public.heuft_bus_couplers bc\n  JOIN sel_couplers sc ON upper(trim(bc.coupler_tag)) = sc.coupler_tag\n),\npower_pages AS (\n  SELECT p.sheet_code, p.pdf_page, p.sheet_title, p.image_base64, p.page_text_layout, p.couplers_present,\n         NULL::text AS blob, 0::bigint AS score, 0 AS is_prio\n  FROM public.heuft_page_index p\n  WHERE p.image_base64 IS NOT NULL\n    AND p.sheet_code IN ('125-02','103-05','103-01','102-03')\n    AND EXISTS (SELECT 1 FROM couplers_info ci WHERE upper(ci.power_source_tag) = 'X0004')\n    AND NOT EXISTS (SELECT 1 FROM sel s WHERE s.sheet_code = p.sheet_code)\n),\nfinal_pages AS (\n  SELECT * FROM sel\n  UNION ALL\n  SELECT * FROM power_pages\n),\njunction_tags AS (\n  SELECT DISTINCT upper(trim(tag)) AS tag\n  FROM (SELECT unnest(regexp_split_to_array(power_source_tag, '/')) AS tag FROM couplers_info WHERE power_source_tag IS NOT NULL) s\n  WHERE upper(trim(tag)) IN ('X0004','X0003','X200','X500','X1991','X300','X301','X302','X303','X304','X004','X005','D261')\n),\ntrunk_up AS (\n  SELECT t.*, 1 AS depth FROM public.heuft_power_trunk t\n  WHERE upper(t.downstream_tag) IN (SELECT coupler_tag FROM sel_couplers)\n  UNION ALL\n  SELECT t.*, up.depth + 1 FROM public.heuft_power_trunk t\n  JOIN trunk_up up ON upper(t.downstream_tag) = upper(up.upstream_tag)\n  WHERE up.depth < 8\n),\ntrunk_down AS (\n  SELECT t.*, 1 AS depth FROM public.heuft_power_trunk t\n  WHERE upper(t.upstream_tag) IN (SELECT coupler_tag FROM sel_couplers)\n  UNION ALL\n  SELECT t.*, down.depth + 1 FROM public.heuft_power_trunk t\n  JOIN trunk_down down ON upper(t.upstream_tag) = upper(down.downstream_tag)\n  WHERE down.depth < 3\n),\ntrunk_junction AS (\n  SELECT DISTINCT t.*, 1 AS depth FROM public.heuft_power_trunk t\n  WHERE upper(t.downstream_tag) IN (SELECT tag FROM junction_tags)\n),\ntrunk_chain AS (\n  SELECT DISTINCT ON (sheet_code, cable_tag, upstream_tag, downstream_tag, cable_spec) *\n  FROM (\n    SELECT * FROM trunk_up\n    UNION ALL SELECT * FROM trunk_down\n    UNION ALL SELECT * FROM trunk_junction\n  ) u\n)\nSELECT\n  NULL::text AS tag,\n  jsonb_build_object(\n    'couplers_info', COALESCE((SELECT jsonb_agg(to_jsonb(ci)) FROM couplers_info ci), '[]'::jsonb),\n    'trunk_chain', COALESCE((SELECT jsonb_agg(to_jsonb(tc) ORDER BY tc.pdf_page, tc.id) FROM trunk_chain tc), '[]'::jsonb)\n  ) AS power_context,\n  COALESCE((SELECT jsonb_agg(jsonb_build_object(\n    'sheet_code', s.sheet_code,\n    'pdf_page', s.pdf_page,\n    'sheet_title', s.sheet_title,\n    'image_base64', s.image_base64,\n    'page_text_layout', s.page_text_layout,\n    'couplers_present', s.couplers_present\n  ) ORDER BY s.is_prio DESC, s.score DESC, s.pdf_page) FROM final_pages s), '[]'::jsonb) AS pages,\n  (SELECT count(*)::int FROM final_pages) AS page_count,\n  (SELECT count(*)::int FROM final_pages) AS image_count,\n  (SELECT count(*)::int FROM couplers_info) AS coupler_count;",
+        "options": {
+          "queryReplacement": "={{ $json.busqueda_json }}"
+        }
+      },
+      "id": "",
+      "name": "Buscar Hojas por Texto",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        2272,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "sendChatAction",
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}"
+      },
+      "id": "",
+      "name": "Typing: consulta",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        512,
+        -144
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "webhookId": "5a3e8c98-6c20-4ec9-bb38-c6d992a9a7d2",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "sendChatAction",
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}"
+      },
+      "id": "",
+      "name": "Typing: foto",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        512,
+        128
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "webhookId": "10f50ffd-630e-470f-a246-190a44b78f2f",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "sendChatAction",
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}"
+      },
+      "id": "",
+      "name": "Typing: voz",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        512,
+        448
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "webhookId": "cf61b45a-e4fb-418d-9c24-d654534ba223",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "sendChatAction",
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}"
+      },
+      "id": "",
+      "name": "Typing: análisis",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3024,
+        -480
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "webhookId": "2dbd393a-3076-408d-aee9-365039584e77",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": ""
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Buscar Hojas e Imágenes en Neon": {
+      "main": [
+        [
+          {
+            "node": "¿Existe el TAG en el Plano?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Avisar error de búsqueda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Existe el TAG en el Plano?": {
+      "main": [
+        [
+          {
+            "node": "Preparar Imágenes y Prompt Multimodal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Aviso sin Hoja",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Imágenes y Prompt Multimodal": {
+      "main": [
+        [
+          {
+            "node": "Typing: análisis",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Analizar Planos con Visión",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Avisar error de análisis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analizar Planos con Visión": {
+      "main": [
+        [
+          {
+            "node": "Enviar Diagnóstico",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reconstruir Imágenes para Respaldo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Aviso sin Hoja": {
+      "main": [
+        [
+          {
+            "node": "Responder TAG no encontrado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reconstruir Imágenes para Respaldo": {
+      "main": [
+        [
+          {
+            "node": "Analizar Planos con Visión (respaldo)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Avisar error de análisis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analizar Planos con Visión (respaldo)": {
+      "main": [
+        [
+          {
+            "node": "Enviar Diagnóstico",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Avisar error de análisis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "¿Qué tipo de mensaje es?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Qué tipo de mensaje es?": {
+      "main": [
+        [
+          {
+            "node": "Typing: consulta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Typing: foto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Typing: voz",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Join branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select photo with bigger resolution": {
+      "main": [
+        [
+          {
+            "node": "Download photo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download photo": {
+      "main": [
+        [
+          {
+            "node": "Extraer TAG de Foto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Join branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer TAG de Foto": {
+      "main": [
+        [
+          {
+            "node": "Join branches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Join branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download audio": {
+      "main": [
+        [
+          {
+            "node": "Transcribe a recording",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Join branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe a recording": {
+      "main": [
+        [
+          {
+            "node": "Join branches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Join branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Join branches": {
+      "main": [
+        [
+          {
+            "node": "Extraer Tag o Cable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer Tag o Cable": {
+      "main": [
+        [
+          {
+            "node": "¿TAG o cable explícito?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿TAG o cable explícito?": {
+      "main": [
+        [
+          {
+            "node": "Buscar Hojas e Imágenes en Neon",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Buscar Hojas por Texto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Hojas por Texto": {
+      "main": [
+        [
+          {
+            "node": "¿Existe el TAG en el Plano?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Avisar error de búsqueda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Typing: consulta": {
+      "main": [
+        [
+          {
+            "node": "Join branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Typing: foto": {
+      "main": [
+        [
+          {
+            "node": "Select photo with bigger resolution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Typing: voz": {
+      "main": [
+        [
+          {
+            "node": "Download audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "77c0aedf-e0d6-4977-a57b-be993a86f9fa",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "a9da5318afef813a9d20f718fdcebd2cbd81ea5efa619b9db54a884171030e41"
+  },
+  "nodeGroups": [],
+  "id": "8fe8TkcSSLKyZX7B",
+  "tags": [
+    {
+      "updatedAt": "2026-11-12T05:49:21.896Z",
+      "createdAt": "2026-11-12T05:49:21.896Z",
+      "id": "IAhq7bWcQXWLaAVi",
+      "name": "vision"
+    },
+    {
+      "updatedAt": "2026-11-10T06:11:37.381Z",
+      "createdAt": "2026-11-10T06:11:37.381Z",
+      "id": "Mh0Qvmm540rBTAtR",
+      "name": "telegram"
+    },
+    {
+      "updatedAt": "2026-08-31T05:36:53.615Z",
+      "createdAt": "2026-08-31T05:36:53.615Z",
+      "id": "T4xXJTasPFYF6juB",
+      "name": "Agentes de IA"
+    },
+    {
+      "updatedAt": "2026-08-10T04:08:05.482Z",
+      "createdAt": "2026-08-10T04:08:05.482Z",
+      "id": "rSrAEFp9hFIC5Z0x",
+      "name": "postgreSQL"
+    }
+  ]
+}
