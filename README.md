@@ -10,7 +10,7 @@ Utilizando **Inteligencia Artificial Generativa**, procesamiento multimodal y un
 ## 📱 Interfaz de Usuario y Output (Telegram)
 El sistema está diseñado para el piso de producción, permitiendo interacciones "manos libres" (notas de voz) o basadas en imágenes (tomando una foto de un componente dañado). 
 
-![Telegram Bot Interface](assets/telegram_rag_bot_interface.jpg,png)
+![Telegram Bot Interface](assets/telegram_rag_bot_interface.jpg.png)
 
 Para garantizar la utilidad en campo, la salida del bot está estandarizada en 4 secciones críticas:
 1. **Identificación y Ubicación:** Equipo, TAG, función, hojas del manual y configuración de hardware (ej. Dirección ISI).
